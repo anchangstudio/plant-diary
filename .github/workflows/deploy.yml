@@ -3,7 +3,7 @@ name: 部署植人日記到 GitHub Pages
 on:
   push:
     branches: [ main ]
-  workflow_dispatch: # 允許手動觸發
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,47 +15,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  # ── Job 1：Build ──────────────────────────────────────
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      # 1. 下載程式碼
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. 安裝 Flutter
-      - name: Setup Flutter
+      - name: Setup Flutter (latest stable)
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.32.0'
           channel: 'stable'
           cache: true
 
-      # 3. 安裝套件
       - name: Install dependencies
         run: flutter pub get
 
-      # 4. 建置 Web 版（base-href 設為 repo 名稱）
       - name: Build Flutter Web
         run: |
           flutter build web \
             --release \
             --base-href /${{ github.event.repository.name }}/
 
-      # 5. 設定 GitHub Pages
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      # 6. 上傳建置產物
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
 
-      # 7. 部署到 GitHub Pages
+  # ── Job 2：Deploy ─────────────────────────────────────
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
